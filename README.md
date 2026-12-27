@@ -1,62 +1,154 @@
-# Product Catalog — starter kit
+# AI Product Catalog Research Agent
 
-This repo gives you the data layer for the pre-task. You build the agent on top
-of it.
+An AI-powered product catalog research agent built with **LangChain, LangGraph, and hybrid search**. The agent helps users find products, retrieve product details, and manage a shortlist through natural-language conversations.
 
-**The task itself is on the brief you were sent.** This README covers only what
-is in the box.
+## Features
 
+- **Hybrid product search:** Combines semantic similarity and keyword matching.
+- **Product clarification:** Presents candidate products when search results are ambiguous.
+- **Product details:** Retrieves verified product information from the catalog.
+- **Shortlist management:** Adds products, merges duplicate quantities, and calculates totals.
+- **Conversation state:** Maintains selected products and shortlist data across turns.
+- **Error handling:** Handles invalid product IDs and invalid quantities.
+- **Asynchronous search tool:** Uses `asyncio.to_thread` to run search work without blocking the event loop.
+
+## Technology Stack
+
+- Python 3.12
+- LangChain 1.0.4
+- LangGraph 1.0.3
+- Ollama with Qwen2.5 3B
+- Sentence Transformers
+- BAAI/bge-small-en-v1.5 embeddings
+
+## Project Structure
+
+```text
+product-catalog-research-agent/
+├── catalog/
+│   ├── __init__.py
+│   └── service.py
+├── data/
+│   └── products.json
+├── demo/
+│   ├── 01_ambiguous_product_search.md
+│   ├── 02_shortlist_management.md
+│   └── 03_error_handling.md
+├── eval/
+│   └── queries.json
+├── src/
+│   ├── services/
+│   │   ├── __init__.py
+│   │   └── search.py
+│   ├── __init__.py
+│   ├── agent.py
+│   ├── state.py
+│   └── tools.py
+├── evaluate_search.py
+├── requirements.txt
+├── README.md
+├── TECHNICAL_WRITEUP.md
+└── test_*.py
 ```
-data/products.json     63 products, 10 categories
-catalog/service.py     the catalog backend your agent calls
-eval/queries.json      20 query -> expected product pairs, for section 5
+
+## Setup and Installation
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/nurulnajihanorazmi/product-catalog-research-agent.git
+cd product-catalog-research-agent
 ```
 
-## The catalog service
+### 2. Create a virtual environment
 
-```python
-from catalog import CatalogService, ProductNotFound
-
-svc = CatalogService()
-
-svc.search("hex bolt")                        # ranked rows
-svc.search("cable", category="Cables & Wiring", limit=5, offset=0)
-await svc.search_async("cable")               # same, for async callers
-svc.get_product("P-0001")                     # one row, raises ProductNotFound
-svc.list_categories()                         # every category in the data
-svc.all_products()                            # the whole catalog
+```bash
+python -m venv .venv
 ```
 
-`search()` ranks on name, code and description with simple keyword overlap.
-That is all it does. The hybrid scoring, confidence thresholds and
-disambiguation the task asks for are yours to build on top — do not expect this
-layer to do them for you.
+Activate it on Windows:
 
-## Product schema
+```powershell
+.venv\Scripts\activate
+```
 
-| field | notes |
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Install and start Ollama
+
+Install Ollama from https://ollama.com/.
+
+Pull the model:
+
+```bash
+ollama pull qwen2.5:3b
+```
+
+Make sure Ollama is running before starting the agent.
+
+### 5. Run the agent
+
+```bash
+python test_agent.py
+```
+
+## Agent Tools
+
+The agent uses four tools:
+
+| Tool | Description |
 |---|---|
-| `id` | string, stable, the primary key |
-| `code` | the SKU as entered by the merchandising team |
-| `name` | the display name |
-| `category` | free text |
-| `description` | free text, length varies a lot |
-| `price` | number, or `null` |
-| `currency` | ISO code |
-| `uom` | unit of measure — `PCS`, `MTR`, `BOX`, `SET`, `ROL`, `PRS` |
-| `stock` | number, or `null` |
+| `search_products` | Searches the catalog using hybrid search and identifies whether to select or clarify. |
+| `get_product_details` | Retrieves complete details for a product using its ID. |
+| `add_to_shortlist` | Adds a product and quantity to the shortlist. |
+| `get_shortlist` | Retrieves shortlist items, quantities, and total value. |
 
-## Before you build on it
+## Hybrid Search Methodology
 
-This is a real catalog export and it is supplied as-is. **Treat
-`CatalogService` the way you would treat a third-party API you did not write
-and cannot patch:** verify that it does what its signature says before you build
-a feature on top of it, and say in your write-up what you verified and how.
+The search implementation combines semantic similarity and keyword matching.
 
-Do not edit `data/products.json` or `catalog/service.py`. If something in either
-one looks wrong to you, that is a finding — put it in the write-up.
+- Semantic similarity weight: 0.7
+- Keyword matching weight: 0.3
+- Exact product code bonus: 0.6
+- Exact product name bonus: 0.3
+- Both-match bonus: 0.1
 
-## Requirements
+The search uses a confidence threshold of 0.65 and a selection margin of 0.10.
 
-Python 3.10+. The data layer itself has no third-party dependencies; add
-whatever your agent needs to your own `requirements.txt`.
+High-confidence results can be selected automatically. When confidence or the difference between leading candidates is insufficient, the agent requests clarification instead.
+
+A synonym expansion layer improves retrieval for selected catalog terminology.
+
+## State Management
+
+The agent uses a custom `AgentState` schema with:
+
+- `messages`: Conversation history managed using LangGraph's `add_messages`.
+- `selected_product`: The currently selected product.
+- `shortlist`: Shortlisted products and quantities.
+
+A custom reducer merges duplicate product IDs by adding their quantities.
+
+## Evaluation
+
+The hybrid search was evaluated using the 20 fixed queries in `eval/queries.json`.
+
+| Search approach | Top-1 accuracy |
+|---|---:|
+| Built-in keyword baseline | 50% (10/20) |
+| Tuned hybrid search | 100% (20/20) |
+
+The final result reflects performance on the provided evaluation set, not a guarantee of generalised accuracy.
+
+## Catalog Service Findings
+
+The supplied `catalog/service.py` was treated as a third-party backend and left unchanged.
+
+During inspection, the following behaviours were identified:
+
+- `get_product()` raises `ProductNotFound` for missing product IDs.
+- `search_async()` wraps the synchronous
