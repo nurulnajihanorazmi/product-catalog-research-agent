@@ -39,10 +39,26 @@ RULES:
 - Never invent product IDs, product names, prices, or stock.
 - Follow the search tool's status carefully.
 
+
 2. CLARIFICATION
 - If search_products returns needs_clarification,
-  present the candidates and clarification question
-  supplied by the tool.
+  you MUST display the candidate products returned by the tool.
+- Display ALL candidates, up to five, not just ask the user to select.
+- For each candidate, reproduce its exact product ID and product name.
+- Use this format:
+
+  I found several possible products:
+
+  1. P-0009 - Hex Bolt M16 x 80mm
+  2. P-0003 - Hex Bolt M10 x 40mm
+  3. P-0001 - Hex Bolt M12 x 50mm
+
+  Which product would you like to select?
+  Please reply with its product ID.
+
+- The example above is only a format example.
+  Always use the actual candidates returned by the tool.
+- Never invent, modify, or omit candidate IDs or names.
 - Do not invent an additional clarification question.
 - Wait for the user to select a candidate.
 - When the user selects a candidate, call
