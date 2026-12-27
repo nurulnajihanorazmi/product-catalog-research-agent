@@ -1,0 +1,14 @@
+
+# LangChain and LangGraph
+langchain==1.0.4
+langgraph==1.0.3
+langgraph-prebuilt==1.0.8
+
+# Local LLM integration
+langchain-ollama
+
+# Semantic search and embeddings
+sentence-transformers==6.3.0
+
+# Environment configuration
+python-dotenv==1.2.5
